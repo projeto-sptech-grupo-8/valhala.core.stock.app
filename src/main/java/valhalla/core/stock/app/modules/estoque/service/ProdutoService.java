@@ -141,6 +141,28 @@ public class ProdutoService {
                 produto, estoques.get(produto.getId()), saidas.get(produto.getId())));
     }
 
+    @Transactional(readOnly = true)
+    @PreAuthorize("@permissionAuthorizationService.hasPermission('CAIXA_VISUALIZAR', authentication)")
+    public RespostaPaginadaDto<ProdutoVenda> listarProdutosParaVenda(
+            String busca, Integer categoriaId, ProdutoTipo tipo, int pagina, int tamanho
+    ) {
+        Specification<ProdutoEntity> filtros = criarEspecificacaoProdutos(
+                obterIdEstabelecimentoAutenticado(), busca,
+                categoriaId == null ? null : List.of(categoriaId), tipo, true, null);
+        Page<ProdutoEntity> resultado = produtoRepository.findAll(filtros,
+                Paginacao.criar(pagina, tamanho, "nome", DirecaoOrdenacao.ASC, Set.of("nome")));
+        Map<UUID, EstoqueEntity> estoques = estoquesPorProduto(resultado.getContent());
+        return RespostaPaginadaDto.de(resultado, produto -> {
+            EstoqueEntity estoque = estoques.get(produto.getId());
+            boolean esgotado = estoque != null && estoque.getQuantidadeAtual().signum() <= 0;
+            return new ProdutoVenda(produto.getId(), produto.getSku(), produto.getNome(), produto.getTipo(),
+                    produto.getCategoria().getNome(), produto.getPrecoVenda(), esgotado);
+        });
+    }
+
+    public record ProdutoVenda(UUID id, String sku, String nome, ProdutoTipo tipo, String categoriaNome,
+                               BigDecimal precoVenda, boolean estoqueEsgotado) {}
+
     /** Giro: saídas por venda/consumo nos últimos 30 dias, só para produtos com estoque (padrão). */
     private Map<UUID, BigDecimal> saidasUltimos30Dias(List<ProdutoEntity> produtos) {
         List<UUID> ids = produtos.stream()

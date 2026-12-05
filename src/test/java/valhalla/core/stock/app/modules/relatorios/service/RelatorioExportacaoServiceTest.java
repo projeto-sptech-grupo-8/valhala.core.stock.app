@@ -58,6 +58,11 @@ class RelatorioExportacaoServiceTest {
             assertThat(linha2.getCell(1).getStringCellValue()).isEmpty();
             assertThat(linha2.getCell(7).getStringCellValue()).isEmpty();
         }
+        byte[] filtrado = service.gerarPlanilhaCurvaAbc(List.of(classeA, semTexto), "HÉINE", "cervej", "A");
+        try (Workbook workbook = new XSSFWorkbook(new ByteArrayInputStream(filtrado))) {
+            assertThat(workbook.getSheet("Curva ABC").getPhysicalNumberOfRows()).isEqualTo(2);
+            assertThat(workbook.getSheet("Curva ABC").getRow(1).getCell(1).getStringCellValue()).isEqualTo("Heineken 600ml");
+        }
     }
 
     @Test
@@ -92,6 +97,11 @@ class RelatorioExportacaoServiceTest {
             assertThat(sheet.getRow(1).getCell(6).getNumericCellValue()).isEqualTo(59.4);
             assertThat(sheet.getRow(2).getCell(7).getStringCellValue()).isEqualTo("Pontual");
             assertThat(sheet.getRow(3).getCell(7).getStringCellValue()).isEqualTo("Sem registro");
+        }
+        byte[] filtrado = service.gerarPlanilhaRuptura(List.of(recorrente, pontual, semRegistro), "espumante", "VÍNHO", "warn");
+        try (Workbook workbook = new XSSFWorkbook(new ByteArrayInputStream(filtrado))) {
+            assertThat(workbook.getSheet("Falta de Estoque").getPhysicalNumberOfRows()).isEqualTo(2);
+            assertThat(workbook.getSheet("Falta de Estoque").getRow(1).getCell(0).getStringCellValue()).isEqualTo("Espumante Brut");
         }
     }
 }

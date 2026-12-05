@@ -4,6 +4,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Component;
+import valhalla.core.stock.app.modules.accesscontrol.entity.ProfileEntity;
+import valhalla.core.stock.app.modules.auth.security.CustomUserDetailsService;
 import valhalla.core.stock.app.modules.users.repository.UserRepository;
 
 import java.util.UUID;
@@ -103,6 +105,15 @@ public class UserAuthorizationService {
         UUID establishmentId = extractEstablishmentId(authentication);
         return establishmentId != null && ( !userRepository.existsById(userId)
                 || userRepository.existsByIdAndEstablishment_Id(userId, establishmentId));
+    }
+
+    public static boolean canAssignProfile(ProfileEntity profile, Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated() || profile == null) return false;
+        if (isManagerRole(authentication)) return true;
+        if ("GERENTE".equals(CustomUserDetailsService.normalizeRole(profile.getName()))) return false;
+        return profile.getFunctionalities() == null || profile.getFunctionalities().stream()
+                .allMatch(funcionalidade -> authentication.getAuthorities().stream()
+                        .anyMatch(authority -> funcionalidade.getCode().equals(authority.getAuthority())));
     }
 
     public static boolean isManagerRole(Authentication authentication) {

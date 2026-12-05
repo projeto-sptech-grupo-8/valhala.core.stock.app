@@ -36,7 +36,10 @@ public class ControladorPermissoes {
     @GetMapping("/funcionalidades")
     @Operation(summary = "Listar funcionalidades disponíveis")
     @ApiResponse(responseCode = "200", description = "Funcionalidades retornadas.")
-    @PreAuthorize("@permissionAuthorizationService.hasPermission('PERMISSOES_GERENCIAR', authentication)")
+    @PreAuthorize("""
+            @permissionAuthorizationService.hasPermission('PERMISSOES_GERENCIAR', authentication)
+            or @permissionAuthorizationService.hasPermission('PERFIS_GERENCIAR', authentication)
+            """)
     public ResponseEntity<java.util.List<RespostaFuncionalidadeDto>> listarFuncionalidades() {
         return ResponseEntity.ok(servicoPermissoes.listarFuncionalidadesDisponiveis());
     }
@@ -47,6 +50,16 @@ public class ControladorPermissoes {
     @PreAuthorize("@permissionAuthorizationService.hasPermission('PERFIS_GERENCIAR', authentication)")
     public ResponseEntity<java.util.List<RespostaPerfilDto>> listarPerfis(Authentication autenticacao) {
         return ResponseEntity.ok(servicoPermissoes.listarPerfis(autenticacao));
+    }
+
+    @GetMapping("/perfis/atribuiveis")
+    @Operation(summary = "Listar perfis que o usuário pode atribuir")
+    @PreAuthorize("""
+            @permissionAuthorizationService.hasPermission('USUARIOS_CRIAR', authentication)
+            or @permissionAuthorizationService.hasPermission('USUARIOS_EDITAR', authentication)
+            """)
+    public ResponseEntity<java.util.List<RespostaPerfilDto>> listarPerfisAtribuiveis(Authentication autenticacao) {
+        return ResponseEntity.ok(servicoPermissoes.listarPerfisAtribuiveis(autenticacao));
     }
 
     @GetMapping("/perfis/{profileId}")

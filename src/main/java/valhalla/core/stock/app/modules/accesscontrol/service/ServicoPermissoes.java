@@ -54,6 +54,14 @@ public class ServicoPermissoes {
     }
 
     @Transactional
+    public java.util.List<RespostaPerfilDto> listarPerfisAtribuiveis(Authentication autenticacao) {
+        UUID idEstabelecimento = idEstabelecimentoAtual(autenticacao);
+        return profileRepository.findAllByEstablishment_IdOrderByNameAsc(idEstabelecimento).stream()
+                .filter(perfil -> UserAuthorizationService.canAssignProfile(perfil, autenticacao))
+                .map(this::paraRespostaPerfil).toList();
+    }
+
+    @Transactional
     public RespostaPerfilDto criarPerfil(RequisicaoPerfilDto requisicao, Authentication autenticacao) {
         UUID idEstabelecimento = idEstabelecimentoAtual(autenticacao);
         String nome = requisicao.nome().trim();

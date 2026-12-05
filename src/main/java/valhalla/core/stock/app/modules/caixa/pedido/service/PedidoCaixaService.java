@@ -83,6 +83,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import valhalla.core.stock.app.modules.caixa.fiscal.entity.NotaFiscalEntity;
+import valhalla.core.stock.app.modules.caixa.fiscal.repository.PedidoFiscalSpecifications;
 import valhalla.core.stock.app.modules.caixa.fiscal.mapper.NotaFiscalMapper;
 import valhalla.core.stock.app.modules.caixa.fiscal.service.NotaFiscalCaixaService;
 import valhalla.core.stock.app.modules.caixa.pedido.strategy.ProcessadorPagamento;
@@ -261,6 +262,8 @@ public class PedidoCaixaService {
             UUID sessaoCaixaId,
             StatusPedidoCaixa status,
             CanalPedidoCaixa canal,
+            Long numero,
+            boolean nfcePendente,
             LocalDate dataInicio,
             LocalDate dataFim,
             int pagina,
@@ -290,6 +293,12 @@ public class PedidoCaixaService {
             especificacao = especificacao.and(
                     (root, query, builder) -> builder.equal(root.get("canal"), canal)
             );
+        }
+        if (numero != null) {
+            especificacao = especificacao.and((root, query, builder) -> builder.equal(root.get("numero"), numero));
+        }
+        if (nfcePendente) {
+            especificacao = especificacao.and(PedidoFiscalSpecifications.nfcePendente());
         }
         if (dataInicio != null) {
             especificacao = especificacao.and(

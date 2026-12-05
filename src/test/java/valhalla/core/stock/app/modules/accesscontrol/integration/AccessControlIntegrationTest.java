@@ -99,6 +99,33 @@ class AccessControlIntegrationTest {
     }
 
     @Test
+    void usuarioDelegadoListaSomentePerfisAtribuiveis() throws Exception {
+        FuncionalidadeEntity criar = funcionalidadeRepository.findByCodeIn(java.util.List.of("USUARIOS_CRIAR")).stream()
+                .findFirst().orElseGet(() -> funcionalidadeRepository.save(FuncionalidadeEntity.builder()
+                        .code("USUARIOS_CRIAR").name("Criar usuários").build()));
+        operadorProfile.getFunctionalities().add(criar);
+        profileRepository.saveAndFlush(operadorProfile);
+        Cookie token = login("operador@meraki.com", "senha-operador");
+        mockMvc.perform(get("/autorizacoes/perfis").cookie(token)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/autorizacoes/perfis/atribuiveis").cookie(token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.nome == 'Operador')]").exists())
+                .andExpect(jsonPath("$[?(@.nome == 'Gerente')]").doesNotExist());
+    }
+
+    @Test
+    void gerenciadorDePerfisConsultaFuncionalidadesSemGerenciarPermissoes() throws Exception {
+        FuncionalidadeEntity gerenciar = funcionalidadeRepository.findByCodeIn(java.util.List.of("PERFIS_GERENCIAR")).stream()
+                .findFirst().orElseGet(() -> funcionalidadeRepository.save(FuncionalidadeEntity.builder()
+                        .code("PERFIS_GERENCIAR").name("Gerenciar perfis").build()));
+        operadorProfile.getFunctionalities().add(gerenciar);
+        profileRepository.saveAndFlush(operadorProfile);
+        Cookie token = login("operador@meraki.com", "senha-operador");
+        mockMvc.perform(get("/autorizacoes/funcionalidades").cookie(token)).andExpect(status().isOk());
+        mockMvc.perform(get("/autorizacoes/perfis/atribuiveis").cookie(token)).andExpect(status().isForbidden());
+    }
+
+    @Test
     void deveCriarConsultarAtualizarEExcluirPerfil() throws Exception {
         Cookie token = login("gerente@meraki.com", "senha-gerente");
 

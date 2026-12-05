@@ -121,6 +121,58 @@ class DashboardResumoIntegrationTest extends EstoqueIntegrationTestSupport {
                 .andExpect(jsonPath("$.estoque.saudePercentual").value(50));
     }
 
+    @Test
+    void reposicaoIncluiZeradosSemMinimoMasExcluiDasFaixasPercentuais() throws Exception {
+        CategoriaEntity categoria = categoria("Bebidas");
+        ProdutoEntity semMinimo = produtoPadrao("Gin", categoria, true, "0");
+        ProdutoEntity zerado = produtoPadrao("Agua", categoria, false, "0");
+        ProdutoEntity critico = produtoPadrao("Espumante", categoria, false, "3");
+        definirEstoqueMinimo(semMinimo, "0");
+        definirEstoqueMinimo(zerado, "5");
+        definirEstoqueMinimo(critico, "10");
+        Cookie operador = autenticarComPermissoes("reposicao@meraki.com", "VISUALIZAR_ESTOQUE");
+        Cookie semPermissao = autenticarComPermissoes("sem-reposicao@meraki.com");
+
+        mockMvc.perform(get("/dashboard/reposicao").cookie(semPermissao)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/dashboard/reposicao").cookie(operador).param("ordem", "name"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalItens").value(3))
+                .andExpect(jsonPath("$.itens[2].nome").value("Gin"))
+                .andExpect(jsonPath("$.itens[2].unidadeMedida").value("ML"));
+        mockMvc.perform(get("/dashboard/reposicao").cookie(operador).param("faixa", "25"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalItens").value(1))
+                .andExpect(jsonPath("$.itens[0].nome").value("Agua"));
+        mockMvc.perform(get("/dashboard/reposicao").cookie(operador).param("busca", "ESPUM")
+                        .param("faixa", "50").param("situacao", "CRITICO"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalItens").value(1))
+                .andExpect(jsonPath("$.itens[0].nome").value("Espumante"));
+        mockMvc.perform(get("/dashboard/reposicao").cookie(operador).param("faixa", "invalid"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void reposicaoRespeitaLimitesDasFaixasPercentuais() throws Exception {
+        CategoriaEntity categoria = categoria("Bebidas");
+        ProdutoEntity vinteCinco = produtoPadrao("Vinte e cinco", categoria, false, "25");
+        ProdutoEntity cinquenta = produtoPadrao("Cinquenta", categoria, false, "50");
+        ProdutoEntity acima = produtoPadrao("Acima", categoria, false, "51");
+        definirEstoqueMinimo(vinteCinco, "100");
+        definirEstoqueMinimo(cinquenta, "100");
+        definirEstoqueMinimo(acima, "100");
+        Cookie operador = autenticarComPermissoes("faixas@meraki.com", "VISUALIZAR_ESTOQUE");
+        mockMvc.perform(get("/dashboard/reposicao").cookie(operador).param("faixa", "25"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalItens").value(1))
+                .andExpect(jsonPath("$.itens[0].nome").value("Vinte e cinco"));
+        mockMvc.perform(get("/dashboard/reposicao").cookie(operador).param("faixa", "50"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalItens").value(1))
+                .andExpect(jsonPath("$.itens[0].nome").value("Cinquenta"));
+        mockMvc.perform(get("/dashboard/reposicao").cookie(operador).param("faixa", "above50"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalItens").value(1))
+                .andExpect(jsonPath("$.itens[0].nome").value("Acima"));
+    }
+
     private void definirEstoqueMinimo(ProdutoEntity produto, String minimo) {
         EstoqueEntity estoque = estoqueRepository.findByProdutoId(produto.getId()).orElseThrow();
         estoque.setEstoqueMinimo(new BigDecimal(minimo));

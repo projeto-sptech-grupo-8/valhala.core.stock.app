@@ -1184,6 +1184,13 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiErrorResponse"
+        "409":
+          description: Saldo livre insuficiente devido a reservas em pedidos em andamento
+            ou conflito de concorrência.
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
       security:
       - accessTokenCookie: []
   /movimentacoes-estoque/saida-drink:
@@ -1227,6 +1234,13 @@ paths:
                 $ref: "#/components/schemas/ApiErrorResponse"
         "404":
           description: "Drink, ingrediente ou estoque não encontrado."
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "409":
+          description: Saldo livre insuficiente devido a reservas em pedidos em andamento
+            ou conflito de concorrência.
           content:
             '*/*':
               schema:
@@ -1994,6 +2008,19 @@ paths:
           - RETIRADA
           - DELIVERY
         example: MESA
+      - name: numero
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+      - name: nfcePendente
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
       - name: dataInicio
         in: query
         description: Data inicial de criação no formato ISO (AAAA-MM-DD).
@@ -2163,13 +2190,81 @@ paths:
                 $ref: "#/components/schemas/ApiErrorResponse"
       security:
       - accessTokenCookie: []
+  /caixa/pedidos/{pedidoId}/pagamentos/{pagamentoId}/estorno:
+    post:
+      tags:
+      - Pedidos do caixa (PDV)
+      summary: Estornar um pagamento aprovado específico de um pedido em aberto
+      description: Exige CAIXA_ESTORNAR (ou credenciais de autorizador). Para pagamentos
+        Point solicita estorno na API do Mercado Pago; em DINHEIRO valida ou registra
+        a saída na gaveta e recalcula o saldo do pedido.
+      operationId: estornarPagamento
+      parameters:
+      - name: pedidoId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: pagamentoId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EstornarPedidoCaixaRequestDto"
+        required: true
+      responses:
+        "200":
+          description: Pagamento estornado.
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PedidoCaixaDetalheResponseDto"
+        "400":
+          description: Motivo obrigatório.
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "403":
+          description: Sem permissão CAIXA_ESTORNAR.
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "404":
+          description: Pedido ou pagamento não encontrado.
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "409":
+          description: "Pedido fechado, pagamento não aprovado ou saldo insuficiente\
+            \ em caixa."
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "502":
+          description: Falha ao estornar pagamento na API Point do Mercado Pago.
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+      security:
+      - accessTokenCookie: []
   /caixa/pedidos/{pedidoId}/pagamentos/{pagamentoId}/conciliacao:
     post:
       tags:
       - Pedidos do caixa (PDV)
       summary: Conciliar manualmente um pagamento pendente de conciliação
-      description: Aprova (status APROVADO) ou rejeita/cancela (status CANCELADO)
-        um pagamento registrado em contingência manual.
+      description: Aprova (exige CAIXA_RESOLVER_DIVERGENCIA ou credenciais de autorizador)
+        ou rejeita/cancela um pagamento pendente de conciliação.
       operationId: conciliarPagamento
       parameters:
       - name: pedidoId
@@ -2203,6 +2298,13 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiErrorResponse"
+        "403":
+          description: Credenciais inválidas ou sem permissão CAIXA_RESOLVER_DIVERGENCIA
+            ao aprovar.
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
         "404":
           description: Pedido ou pagamento não encontrado.
           content:
@@ -2210,7 +2312,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiErrorResponse"
         "409":
-          description: Pagamento não está pendente de conciliação ou estoque insuficiente.
+          description: Pagamento não pode ser conciliado ou estoque insuficiente.
           content:
             '*/*':
               schema:
@@ -4057,6 +4159,29 @@ paths:
                 $ref: "#/components/schemas/ApiErrorResponse"
       security:
       - accessTokenCookie: []
+  /usuario/me/acessos/paginados:
+    get:
+      tags:
+      - Usuários
+      summary: Paginar o histórico de acessos da própria conta
+      operationId: listarMeusAcessosPaginados
+      parameters:
+      - name: pagina
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/RespostaPaginadaDtoRespostaHistoricoAcessoDto"
+      security:
+      - accessTokenCookie: []
   /relatorios/ruptura:
     get:
       tags:
@@ -4096,6 +4221,26 @@ paths:
           type: string
           maximum: 365
           minimum: 1
+      - name: produto
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 200
+          minLength: 0
+      - name: categoria
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 200
+          minLength: 0
+      - name: situacao
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: ok|warn|bad
       responses:
         "200":
           description: Planilha Excel gerada.
@@ -4259,6 +4404,26 @@ paths:
           type: string
           maximum: 365
           minimum: 1
+      - name: produto
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 200
+          minLength: 0
+      - name: categoria
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 200
+          minLength: 0
+      - name: classe
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: A|B|C
       responses:
         "200":
           description: Planilha Excel gerada.
@@ -4285,6 +4450,58 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiErrorResponse"
+      security:
+      - accessTokenCookie: []
+  /produtos/venda:
+    get:
+      tags:
+      - Produtos
+      summary: Listar produtos ativos para o catálogo do caixa
+      operationId: listarProdutosParaVenda
+      parameters:
+      - name: busca
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: categoriaId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - name: tipo
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - PADRAO
+          - DRINK
+      - name: pagina
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - name: tamanho
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/RespostaPaginadaDtoProdutoVenda"
       security:
       - accessTokenCookie: []
   /produtos/exportar:
@@ -4734,6 +4951,135 @@ paths:
                 $ref: "#/components/schemas/ApiErrorResponse"
       security:
       - accessTokenCookie: []
+  /dashboard/reposicao:
+    get:
+      tags:
+      - Dashboard
+      summary: Consultar alertas de reposição com filtros e paginação
+      operationId: listarReposicao
+      parameters:
+      - name: busca
+        in: query
+        required: false
+        schema:
+          type: string
+          default: ""
+          maxLength: 120
+          minLength: 0
+      - name: categoriaId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 1
+      - name: situacao
+        in: query
+        required: false
+        schema:
+          type: string
+          default: ""
+          pattern: '|ZERADO|CRITICO'
+      - name: faixa
+        in: query
+        required: false
+        schema:
+          type: string
+          default: ""
+          pattern: '|25|50|above50'
+      - name: ordem
+        in: query
+        required: false
+        schema:
+          type: string
+          default: priority
+          pattern: priority|name|percentage
+      - name: pagina
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - name: tamanho
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/RespostaPaginadaDtoAlertaEstoqueDashboardResponseDto"
+      security:
+      - accessTokenCookie: []
+  /categorias/venda:
+    get:
+      tags:
+      - Categorias
+      summary: Listar categorias ativas para o catálogo do caixa
+      operationId: listarCategoriasParaVenda
+      parameters:
+      - name: busca
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: pagina
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - name: tamanho
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/RespostaPaginadaDtoCategoriaResponseDto"
+      security:
+      - accessTokenCookie: []
+  /categorias/venda/{id}:
+    get:
+      tags:
+      - Categorias
+      summary: Buscar categoria ativa para o catálogo do caixa
+      operationId: buscarCategoriaParaVenda
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CategoriaResponseDto"
+      security:
+      - accessTokenCookie: []
   /caixa/terminais/mercado-pago:
     get:
       tags:
@@ -5042,8 +5388,8 @@ paths:
       tags:
       - Notas fiscais do caixa (NFC-e pós-venda)
       summary: Listar pedidos concluídos elegíveis para emissão pós-venda de NFC-e
-      description: Retorna apenas pedidos com status CONCLUIDO do estabelecimento
-        que ainda não possuem NFC-e AUTORIZADA ativa.
+      description: Retorna pedidos CONCLUIDOS com total positivo do estabelecimento
+        que não possuem NFC-e AUTORIZADA ativa.
       operationId: listarPedidosElegiveis
       parameters:
       - name: dataInicio
@@ -5238,6 +5584,27 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiErrorResponse"
+        "401":
+          description: "Sessão ausente, inválida ou expirada."
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "403":
+          description: Usuário sem permissão ou de outro estabelecimento.
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+      security:
+      - accessTokenCookie: []
+  /autorizacoes/perfis/atribuiveis:
+    get:
+      tags:
+      - Autorizações
+      summary: Listar perfis que o usuário pode atribuir
+      operationId: listarPerfisAtribuiveis
+      responses:
         "401":
           description: "Sessão ausente, inválida ou expirada."
           content:
@@ -6387,7 +6754,7 @@ components:
         quantidadeInicialEmFardos:
           type: boolean
           description: "Quando true, a quantidade inicial informada é multiplicada\
-            \ por unidadesPorFardo."
+            \ por unidadesPorFardo (e pelo volumeEmbalagemMl, se o produto for fracionado)."
           example: false
         lote:
           type: string
@@ -6501,7 +6868,8 @@ components:
         emFardo:
           type: boolean
           description: "Quando true, a quantidade informada está em fardos e será\
-            \ convertida automaticamente para unidades."
+            \ convertida automaticamente para a unidade-base do estoque (unidades,\
+            \ ou ML se fracionado)."
           example: false
         validade:
           type: string
@@ -6990,6 +7358,23 @@ components:
           description: Lista inicial de itens do pedido
           items:
             $ref: "#/components/schemas/ItemPedidoCaixaRequestDto"
+    EstornarPedidoCaixaRequestDto:
+      type: object
+      properties:
+        motivo:
+          type: string
+          description: Motivo do estorno total do pedido concluído
+          example: Cobrança duplicada / desistência do cliente
+          maxLength: 500
+          minLength: 0
+        autorizadorEmail:
+          type: string
+          description: E-mail do autorizador caso o usuário logado não possua CAIXA_ESTORNAR
+        autorizadorSenha:
+          type: string
+          description: Senha do autorizador caso o usuário logado não possua CAIXA_ESTORNAR
+      required:
+      - motivo
     ConciliarPagamentoPedidoRequestDto:
       type: object
       properties:
@@ -7009,6 +7394,14 @@ components:
           description: NSU ou referência atualizada do comprovante
           maxLength: 255
           minLength: 0
+        autorizadorEmail:
+          type: string
+          description: E-mail do autorizador com CAIXA_RESOLVER_DIVERGENCIA (obrigatório
+            quando aprovado = true se o operador não possuir)
+        autorizadorSenha:
+          type: string
+          description: Senha do autorizador com CAIXA_RESOLVER_DIVERGENCIA (obrigatória
+            quando aprovado = true se o operador não possuir)
       required:
       - aprovado
     RegistrarPagamentoPedidoRequestDto:
@@ -7065,23 +7458,6 @@ components:
       required:
       - forma
       - valor
-    EstornarPedidoCaixaRequestDto:
-      type: object
-      properties:
-        motivo:
-          type: string
-          description: Motivo do estorno total do pedido concluído
-          example: Cobrança duplicada / desistência do cliente
-          maxLength: 500
-          minLength: 0
-        autorizadorEmail:
-          type: string
-          description: E-mail do autorizador caso o usuário logado não possua CAIXA_ESTORNAR
-        autorizadorSenha:
-          type: string
-          description: Senha do autorizador caso o usuário logado não possua CAIXA_ESTORNAR
-      required:
-      - motivo
     DecisaoDescontoPedidoRequestDto:
       type: object
       properties:
@@ -7737,6 +8113,29 @@ components:
           format: date-time
           description: Data e hora em que o evento ocorreu.
           example: 2026-11-22T14:32:00
+    RespostaPaginadaDtoRespostaHistoricoAcessoDto:
+      type: object
+      properties:
+        itens:
+          type: array
+          items:
+            $ref: "#/components/schemas/RespostaHistoricoAcessoDto"
+        pagina:
+          type: integer
+          format: int32
+        tamanho:
+          type: integer
+          format: int32
+        totalItens:
+          type: integer
+          format: int64
+        totalPaginas:
+          type: integer
+          format: int32
+        primeira:
+          type: boolean
+        ultima:
+          type: boolean
     Referencia:
       type: object
       properties:
@@ -7936,6 +8335,50 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ProdutoResponseDto"
+        pagina:
+          type: integer
+          format: int32
+        tamanho:
+          type: integer
+          format: int32
+        totalItens:
+          type: integer
+          format: int64
+        totalPaginas:
+          type: integer
+          format: int32
+        primeira:
+          type: boolean
+        ultima:
+          type: boolean
+    ProdutoVenda:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        sku:
+          type: string
+        nome:
+          type: string
+        tipo:
+          type: string
+          enum:
+          - PADRAO
+          - DRINK
+        categoriaNome:
+          type: string
+        precoVenda:
+          type: number
+        estoqueEsgotado:
+          type: boolean
+    RespostaPaginadaDtoProdutoVenda:
+      type: object
+      properties:
+        itens:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProdutoVenda"
         pagina:
           type: integer
           format: int32
@@ -8456,6 +8899,29 @@ components:
           type: number
           description: Faturamento médio por dia nos 30 dias anteriores a hoje (base
             da meta diária).
+    RespostaPaginadaDtoAlertaEstoqueDashboardResponseDto:
+      type: object
+      properties:
+        itens:
+          type: array
+          items:
+            $ref: "#/components/schemas/AlertaEstoqueDashboardResponseDto"
+        pagina:
+          type: integer
+          format: int32
+        tamanho:
+          type: integer
+          format: int32
+        totalItens:
+          type: integer
+          format: int64
+        totalPaginas:
+          type: integer
+          format: int32
+        primeira:
+          type: boolean
+        ultima:
+          type: boolean
     RespostaPaginadaDtoCategoriaResponseDto:
       type: object
       properties:

@@ -36,6 +36,27 @@ class EstoqueOnda3PostgresIntegrationTest extends PostgresIntegrationTestSupport
     private JdbcTemplate jdbcTemplate;
 
     @Test
+    void reposicaoNoPostgresExcluiZeradosSemMinimoDasFaixas() throws Exception {
+        CategoriaEntity categoria = categoria("Reposicao");
+        ProdutoEntity semMinimo = produtoPadrao("Zerado sem minimo", categoria, false, "0");
+        ProdutoEntity critico = produtoPadrao("Critico", categoria, false, "3");
+        EstoqueEntity estoqueSemMinimo = estoqueRepository.findByProdutoId(semMinimo.getId()).orElseThrow();
+        estoqueSemMinimo.setEstoqueMinimo(BigDecimal.ZERO);
+        EstoqueEntity estoqueCritico = estoqueRepository.findByProdutoId(critico.getId()).orElseThrow();
+        estoqueCritico.setEstoqueMinimo(new BigDecimal("10"));
+        estoqueRepository.saveAndFlush(estoqueSemMinimo);
+        estoqueRepository.saveAndFlush(estoqueCritico);
+        Cookie operador = autenticarComPermissoes("reposicao-pg@meraki.com", "VISUALIZAR_ESTOQUE");
+
+        mockMvc.perform(get("/dashboard/reposicao").cookie(operador).param("tamanho", "1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalItens").value(2))
+                .andExpect(jsonPath("$.itens[0].nome").value("Zerado sem minimo"));
+        mockMvc.perform(get("/dashboard/reposicao").cookie(operador).param("faixa", "50"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalItens").value(1))
+                .andExpect(jsonPath("$.itens[0].nome").value("Critico"));
+    }
+
+    @Test
     void migracaoV29ReconciliaDivergenciaPositivaENegativaDeLotesNoPostgres() throws Exception {
         CategoriaEntity categoria = categoria("Cervejas");
         ProdutoEntity produtoPositivo = produtoPadrao("Brahma Lata", categoria, false, "15");
