@@ -10,6 +10,8 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -63,10 +65,13 @@ public class RelatorioController {
     })
     public ResponseEntity<byte[]> exportarCurvaAbc(
             @Parameter(description = DIAS, schema = @Schema(defaultValue = "30", minimum = "1", maximum = "365"))
-            @RequestParam(defaultValue = "30") @Min(1) @Max(365) int dias
+            @RequestParam(defaultValue = "30") @Min(1) @Max(365) int dias,
+            @RequestParam(required = false) @Size(max = 200) String produto,
+            @RequestParam(required = false) @Size(max = 200) String categoria,
+            @RequestParam(required = false) @Pattern(regexp = "A|B|C") String classe
     ) {
         RelatorioResponseDto<RelatorioLinhas.CurvaAbc> relatorio = service.curvaAbc(dias);
-        byte[] arquivo = exportacaoService.gerarPlanilhaCurvaAbc(relatorio.itens());
+        byte[] arquivo = exportacaoService.gerarPlanilhaCurvaAbc(relatorio.itens(), produto, categoria, classe);
         return RespostaArquivoExcel.anexo("curva-abc-" + dias + "d", arquivo);
     }
 
@@ -101,10 +106,13 @@ public class RelatorioController {
     })
     public ResponseEntity<byte[]> exportarRupturas(
             @Parameter(description = DIAS, schema = @Schema(defaultValue = "30", minimum = "1", maximum = "365"))
-            @RequestParam(defaultValue = "30") @Min(1) @Max(365) int dias
+            @RequestParam(defaultValue = "30") @Min(1) @Max(365) int dias,
+            @RequestParam(required = false) @Size(max = 200) String produto,
+            @RequestParam(required = false) @Size(max = 200) String categoria,
+            @RequestParam(required = false) @Pattern(regexp = "ok|warn|bad") String situacao
     ) {
         RelatorioResponseDto<RelatorioLinhas.Ruptura> relatorio = service.rupturas(dias);
-        byte[] arquivo = exportacaoService.gerarPlanilhaRuptura(relatorio.itens());
+        byte[] arquivo = exportacaoService.gerarPlanilhaRuptura(relatorio.itens(), produto, categoria, situacao);
         return RespostaArquivoExcel.anexo("falta-estoque-" + dias + "d", arquivo);
     }
 

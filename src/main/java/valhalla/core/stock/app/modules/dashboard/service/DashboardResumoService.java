@@ -32,6 +32,7 @@ import valhalla.core.stock.app.modules.dashboard.dto.VendasDashboardResponseDto;
 import valhalla.core.stock.app.modules.users.entity.UserEntity;
 import valhalla.core.stock.app.modules.relatorios.repository.IndicadoresVendaRepository;
 import valhalla.core.stock.app.shared.time.FusoHorarioOperacao;
+import valhalla.core.stock.app.shared.pagination.RespostaPaginadaDto;
 import valhalla.core.stock.app.modules.users.repository.UserRepository;
 
 import java.math.BigDecimal;
@@ -167,6 +168,16 @@ public class DashboardResumoService {
                 saudePercentual,
                 alertas
         );
+    }
+
+    @Transactional(readOnly = true)
+    @PreAuthorize("@permissionAuthorizationService.hasPermission('VISUALIZAR_ESTOQUE', authentication)")
+    public RespostaPaginadaDto<AlertaEstoqueDashboardResponseDto> listarReposicao(
+            String busca, Integer categoriaId, String situacao, String faixa, String ordem, int pagina, int tamanho
+    ) {
+        return RespostaPaginadaDto.de(estoqueRepository.listarReposicao(
+                obterIdEstabelecimentoAutenticado(), busca.strip().toLowerCase(java.util.Locale.ROOT),
+                categoriaId, situacao, faixa, ordem, PageRequest.of(pagina, tamanho)), this::paraAlerta);
     }
 
     private MovimentacoesDashboardResponseDto obterMovimentacoes(

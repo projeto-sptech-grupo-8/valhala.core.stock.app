@@ -138,7 +138,7 @@ public class NotaFiscalCaixaController {
     @GetMapping("/pedidos-elegiveis")
     @Operation(
             summary = "Listar pedidos concluídos elegíveis para emissão pós-venda de NFC-e",
-            description = "Retorna apenas pedidos com status CONCLUIDO do estabelecimento que ainda não possuem NFC-e AUTORIZADA ativa."
+            description = "Retorna pedidos CONCLUIDOS com total positivo do estabelecimento que não possuem NFC-e AUTORIZADA ativa."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Pedidos elegíveis retornados."),

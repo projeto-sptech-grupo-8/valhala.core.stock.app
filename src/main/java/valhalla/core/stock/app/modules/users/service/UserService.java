@@ -13,7 +13,6 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
-import valhalla.core.stock.app.modules.accesscontrol.entity.FuncionalidadeEntity;
 import valhalla.core.stock.app.modules.accesscontrol.entity.ProfileEntity;
 import valhalla.core.stock.app.modules.accesscontrol.repository.ProfileRepository;
 import valhalla.core.stock.app.modules.accesscontrol.security.PermissionResolver;
@@ -313,25 +312,13 @@ public class UserService {
     }
 
     private void garantirAtorPodeAtribuirPerfil(ProfileEntity profile, Authentication authentication) {
-        if (UserAuthorizationService.isManagerRole(authentication)) {
+        if (UserAuthorizationService.canAssignProfile(profile, authentication)) {
             return;
         }
         if (isManagerProfile(profile)) {
             throw new AccessDeniedException("Apenas gerente pode atribuir o perfil Gerente");
         }
-        if (profile.getFunctionalities() == null || profile.getFunctionalities().isEmpty()) {
-            return;
-        }
-        Set<String> atorPermissoes = authentication == null ? Set.of()
-                : authentication.getAuthorities().stream()
-                        .map(authority -> authority.getAuthority())
-                        .collect(java.util.stream.Collectors.toSet());
-        Set<String> perfilPermissoes = profile.getFunctionalities().stream()
-                .map(FuncionalidadeEntity::getCode)
-                .collect(java.util.stream.Collectors.toSet());
-        if (!atorPermissoes.containsAll(perfilPermissoes)) {
-            throw new AccessDeniedException("Não é permitido atribuir um perfil com permissões superiores às suas");
-        }
+        throw new AccessDeniedException("Não é permitido atribuir um perfil com permissões superiores às suas");
     }
 
     private boolean atorPossuiTodasPermissoes(Authentication authentication, Set<String> permissoesAlvo) {

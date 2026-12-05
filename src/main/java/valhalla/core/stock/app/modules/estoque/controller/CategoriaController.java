@@ -87,6 +87,22 @@ public class CategoriaController {
         return ResponseEntity.created(URI.create("/categorias/" + categoriaCriada.id())).body(categoriaCriada);
     }
 
+    @GetMapping("/venda")
+    @Operation(summary = "Listar categorias ativas para o catálogo do caixa")
+    public RespostaPaginadaDto<CategoriaResponseDto> listarCategoriasParaVenda(
+            @RequestParam(required = false) String busca,
+            @RequestParam(defaultValue = "0") @Min(0) int pagina,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int tamanho
+    ) {
+        return categoriaService.listarCategoriasParaVenda(busca, pagina, tamanho);
+    }
+
+    @GetMapping("/venda/{id}")
+    @Operation(summary = "Buscar categoria ativa para o catálogo do caixa")
+    public CategoriaResponseDto buscarCategoriaParaVenda(@PathVariable Integer id) {
+        return categoriaService.buscarCategoriaParaVenda(id);
+    }
+
     @GetMapping("/{id}")
     @Operation(summary = "Buscar categoria por ID")
     @ApiResponses({

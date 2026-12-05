@@ -953,6 +953,29 @@ class AuthenticationIntegrationTest {
     }
 
     @Test
+    void devePaginarHistoricoDaPropriaConta() throws Exception {
+        mockMvc.perform(post("/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loginJson("atendente@meraki.com", "senha-errada")))
+                .andExpect(status().isUnauthorized());
+        Cookie access = null;
+        for (int i = 0; i < 5; i++) {
+            access = login("atendente@meraki.com", "senha-atendente");
+        }
+        mockMvc.perform(get("/usuario/me/acessos/paginados").cookie(access))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tamanho").value(5))
+                .andExpect(jsonPath("$.totalItens").value(6))
+                .andExpect(jsonPath("$.totalPaginas").value(2));
+        mockMvc.perform(get("/usuario/me/acessos/paginados").param("pagina", "1").cookie(access))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ultima").value(true))
+                .andExpect(jsonPath("$.itens[0].tipoEvento").value("SENHA_INCORRETA"));
+        mockMvc.perform(get("/usuario/me/acessos/paginados").param("pagina", "-1").cookie(access))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void deveBloquearContaAposCincoTentativasIncorretas() throws Exception {
         for (int i = 0; i < 5; i++) {
             mockMvc.perform(post("/auth/login")

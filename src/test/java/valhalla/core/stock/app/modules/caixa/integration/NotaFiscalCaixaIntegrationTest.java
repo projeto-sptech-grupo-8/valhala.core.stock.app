@@ -16,6 +16,7 @@ import valhalla.core.stock.app.modules.estoque.entity.ProdutoEntity;
 import valhalla.core.stock.app.modules.estoque.entity.UnidadeConsumoDrink;
 
 import java.math.BigDecimal;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -138,6 +139,30 @@ class NotaFiscalCaixaIntegrationTest extends CaixaIntegrationTestSupport {
                 .andExpect(jsonPath("$.itens", hasSize(1)))
                 .andExpect(jsonPath("$.itens[0].id").value(pedidoId));
 
+        mockMvc.perform(get("/caixa/pedidos").cookie(operador.accessToken())
+                        .param("numero", "1").param("nfcePendente", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.itens", hasSize(1)))
+                .andExpect(jsonPath("$.itens[0].id").value(pedidoId));
+        mockMvc.perform(get("/caixa/pedidos").cookie(operador.accessToken())
+                        .param("numero", "2").param("nfcePendente", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.itens", hasSize(0)));
+
+        var pedido = pedidoRepository.findById(UUID.fromString(pedidoId)).orElseThrow();
+        pedido.setSubtotal(BigDecimal.ZERO);
+        pedido.setDesconto(BigDecimal.ZERO);
+        pedido.setTotal(BigDecimal.ZERO);
+        pedidoRepository.saveAndFlush(pedido);
+        mockMvc.perform(get("/caixa/notas-fiscais/pedidos-elegiveis").cookie(operador.accessToken()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.itens", hasSize(0)));
+        mockMvc.perform(get("/caixa/pedidos").cookie(operador.accessToken()).param("nfcePendente", "true"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.itens", hasSize(0)));
+        pedido.setSubtotal(new BigDecimal("70.00"));
+        pedido.setDesconto(new BigDecimal("7.00"));
+        pedido.setTotal(new BigDecimal("63.00"));
+        pedidoRepository.saveAndFlush(pedido);
+
         // 5. Documento inválido (ex.: 5 dígitos) deve retornar 400 Bad Request
         mockMvc.perform(post("/caixa/notas-fiscais/emitir")
                         .cookie(operador.accessToken())
@@ -207,6 +232,11 @@ class NotaFiscalCaixaIntegrationTest extends CaixaIntegrationTestSupport {
         // 7. Pedido não deve mais aparecer em pedidos-elegiveis e deve exibir o vínculo da nota no detalhe do pedido
         mockMvc.perform(get("/caixa/notas-fiscais/pedidos-elegiveis")
                         .cookie(operador.accessToken()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.itens", hasSize(0)));
+
+        mockMvc.perform(get("/caixa/pedidos").cookie(operador.accessToken())
+                        .param("numero", "1").param("nfcePendente", "true"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.itens", hasSize(0)));
 

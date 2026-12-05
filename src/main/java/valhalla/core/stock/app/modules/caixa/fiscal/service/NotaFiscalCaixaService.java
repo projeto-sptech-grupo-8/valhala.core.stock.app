@@ -2,8 +2,6 @@ package valhalla.core.stock.app.modules.caixa.fiscal.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityNotFoundException;
-import jakarta.persistence.criteria.Root;
-import jakarta.persistence.criteria.Subquery;
 import org.springframework.data.domain.Page;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.AccessDeniedException;
@@ -25,6 +23,7 @@ import valhalla.core.stock.app.modules.caixa.fiscal.enums.TipoNotaFiscal;
 import valhalla.core.stock.app.modules.caixa.fiscal.mapper.NotaFiscalMapper;
 import valhalla.core.stock.app.modules.caixa.fiscal.repository.ItemNotaFiscalRepository;
 import valhalla.core.stock.app.modules.caixa.fiscal.repository.NotaFiscalRepository;
+import valhalla.core.stock.app.modules.caixa.fiscal.repository.PedidoFiscalSpecifications;
 import valhalla.core.stock.app.modules.caixa.fiscal.strategy.ProvedorEmissaoFiscal;
 import valhalla.core.stock.app.modules.caixa.fiscal.strategy.ProvedorEmissaoFiscal.ItemEmissaoFiscal;
 import valhalla.core.stock.app.modules.caixa.fiscal.strategy.ProvedorEmissaoFiscal.ItemTributadoFiscal;
@@ -412,21 +411,9 @@ public class NotaFiscalCaixaService {
         }
         UUID estabelecimentoId = contextoCaixa.estabelecimentoId();
 
-        Specification<PedidoEntity> especificacao = (root, query, builder) -> {
-            Subquery<UUID> subquery = query.subquery(UUID.class);
-            Root<NotaFiscalEntity> notaRoot = subquery.from(NotaFiscalEntity.class);
-            subquery.select(notaRoot.get("pedidoId"))
-                    .where(
-                            builder.equal(notaRoot.get("pedidoId"), root.get("id")),
-                            builder.equal(notaRoot.get("status"), StatusNotaFiscal.AUTORIZADA)
-                    );
-
-            return builder.and(
-                    builder.equal(root.get("estabelecimentoId"), estabelecimentoId),
-                    builder.equal(root.get("status"), StatusPedidoCaixa.CONCLUIDO),
-                    builder.not(builder.exists(subquery))
-            );
-        };
+        Specification<PedidoEntity> especificacao = Specification
+                .<PedidoEntity>where((root, query, builder) -> builder.equal(root.get("estabelecimentoId"), estabelecimentoId))
+                .and(PedidoFiscalSpecifications.nfcePendente());
 
         if (dataInicio != null) {
             especificacao = especificacao.and(

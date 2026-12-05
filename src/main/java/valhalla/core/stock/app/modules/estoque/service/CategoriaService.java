@@ -54,6 +54,28 @@ public class CategoriaService {
             String ordenarPor,
             DirecaoOrdenacao direcao
     ) {
+        return consultarCategorias(busca, ativo, pagina, tamanho, ordenarPor, direcao);
+    }
+
+    @Transactional(readOnly = true)
+    @PreAuthorize("@permissionAuthorizationService.hasPermission('CAIXA_VISUALIZAR', authentication)")
+    public RespostaPaginadaDto<CategoriaResponseDto> listarCategoriasParaVenda(String busca, int pagina, int tamanho) {
+        return consultarCategorias(busca, true, pagina, tamanho, "nome", DirecaoOrdenacao.ASC);
+    }
+
+    @Transactional(readOnly = true)
+    @PreAuthorize("@permissionAuthorizationService.hasPermission('CAIXA_VISUALIZAR', authentication)")
+    public CategoriaResponseDto buscarCategoriaParaVenda(Integer idCategoria) {
+        CategoriaEntity categoria = buscarCategoriaDoEstabelecimentoAtual(idCategoria);
+        if (!categoria.isAtivo()) {
+            throw new EntityNotFoundException("Categoria não encontrada");
+        }
+        return CategoriaMapper.paraResposta(categoria);
+    }
+
+    private RespostaPaginadaDto<CategoriaResponseDto> consultarCategorias(
+            String busca, Boolean ativo, int pagina, int tamanho, String ordenarPor, DirecaoOrdenacao direcao
+    ) {
         UUID idEstabelecimento = obterIdEstabelecimentoAutenticado();
         String buscaNormalizada = busca == null || busca.isBlank() ? null : busca.trim().toLowerCase(Locale.ROOT);
         Specification<CategoriaEntity> especificacao = (root, query, builder) ->

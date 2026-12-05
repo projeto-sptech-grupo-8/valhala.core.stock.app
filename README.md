@@ -458,6 +458,7 @@ Swagger UI e em [docs/openapi.yaml](docs/openapi.yaml).
 | `GET` | `/usuario` | `USUARIOS_VISUALIZAR` | `200 OK` |
 | `GET` | `/usuario/me` | Usuário autenticado | `200 OK` |
 | `GET` | `/usuario/me/acessos` | Usuário autenticado | `200 OK` (histórico de acessos) |
+| `GET` | `/usuario/me/acessos/paginados` | Usuário autenticado | `200 OK` (cinco eventos por página) |
 | `GET` | `/usuario/{id}/acessos` | Próprio usuário ou `USUARIOS_VISUALIZAR` | `200 OK` |
 | `GET` | `/usuario/{id}` | Próprio usuário ou `USUARIOS_VISUALIZAR` | `200 OK` |
 | `PATCH` | `/usuario/me` | Usuário autenticado | `200 OK` |
@@ -481,8 +482,9 @@ Regras principais:
 
 | Método | Endpoint | Permissão |
 | --- | --- | --- |
-| `GET` | `/autorizacoes/funcionalidades` | `PERMISSOES_GERENCIAR` |
+| `GET` | `/autorizacoes/funcionalidades` | `PERMISSOES_GERENCIAR` ou `PERFIS_GERENCIAR` |
 | `GET` | `/autorizacoes/perfis` | `PERFIS_GERENCIAR` |
+| `GET` | `/autorizacoes/perfis/atribuiveis` | `USUARIOS_CRIAR` ou `USUARIOS_EDITAR` |
 | `GET` | `/autorizacoes/perfis/{profileId}` | `PERFIS_GERENCIAR` |
 | `POST` | `/autorizacoes/perfis` | `PERFIS_GERENCIAR` |
 | `PATCH` | `/autorizacoes/perfis/{profileId}` | `PERFIS_GERENCIAR` |
@@ -501,11 +503,13 @@ usuários (`409`). Perfis com usuários vinculados não podem ser excluídos.
 | Método | Endpoint | Permissão | Sucesso |
 | --- | --- | --- | --- |
 | `GET` | `/categorias` | `VISUALIZAR_ESTOQUE` | `200 OK` paginado |
+| `GET` | `/categorias/venda` · `/categorias/venda/{id}` | `CAIXA_VISUALIZAR` | Categorias ativas para venda |
 | `POST` | `/categorias` | `GERENCIAR_ESTOQUE` | `201 Created` |
 | `GET` | `/categorias/{id}` | `VISUALIZAR_ESTOQUE` | `200 OK` |
 | `PATCH` | `/categorias/{id}` | `GERENCIAR_ESTOQUE` | `200 OK` |
 | `DELETE` | `/categorias/{id}` | `GERENCIAR_ESTOQUE` | `204 No Content` |
 | `GET` | `/produtos` | `VISUALIZAR_ESTOQUE` | `200 OK` paginado |
+| `GET` | `/produtos/venda` | `CAIXA_VISUALIZAR` | Catálogo ativo sem custos ou quantidades |
 | `GET` | `/produtos/exportar` | `VISUALIZAR_ESTOQUE` | `200 OK` (arquivo) |
 | `POST` | `/produtos` | `GERENCIAR_ESTOQUE` | `201 Created` |
 | `GET` | `/produtos/{id}` | `VISUALIZAR_ESTOQUE` | `200 OK` |
@@ -554,11 +558,16 @@ A margem do produto é calculada pela API:
 | Método | Endpoint | Permissão | Sucesso |
 | --- | --- | --- | --- |
 | `GET` | `/dashboard/resumo?meses=6` | `VISUALIZAR_ESTOQUE` | `200 OK` |
+| `GET` | `/dashboard/reposicao` | `VISUALIZAR_ESTOQUE` | Alertas filtrados e paginados |
 
 `meses` aceita de `1` a `24` e define o tamanho da série mensal, incluindo o mês
 atual. A resposta contém `referencia`, `estoque` (totais e alertas),
 `movimentacoes` (série mensal e últimas movimentações), `financeiro` e `caixa`
 (com indicação de disponibilidade do módulo).
+
+`/dashboard/reposicao` aceita `busca`, `categoriaId`, `situacao`, `faixa`,
+`ordem`, `pagina` e `tamanho`. Produtos zerados sem mínimo definido aparecem
+nos alertas, mas não correspondem a filtros de faixa percentual.
 
 ### Estabelecimento
 
@@ -592,6 +601,10 @@ A matriz exata de permissões por operação está nas anotações `@PreAuthoriz
 dos serviços do módulo `caixa` e no contrato OpenAPI. As regras de negócio do
 caixa estão em [../docs/regras-de-negocio-caixa.md](../docs/regras-de-negocio-caixa.md).
 
+`GET /caixa/pedidos` aceita os filtros `numero` e `nfcePendente`. A pendência
+inclui pedidos concluídos, com total positivo e sem NFC-e autorizada; a mesma
+regra é usada na listagem de pedidos elegíveis para emissão.
+
 ### Financeiro
 
 | Método | Endpoint | Permissão |
@@ -619,6 +632,10 @@ Todos exigem `VISUALIZAR_RELATORIOS` e aceitam o parâmetro `dias`.
 | `GET /relatorios/horarios` | Vendas por horário |
 | `GET /relatorios/canais` | Vendas por canal |
 | `GET /relatorios/perdas` | Perdas classificadas |
+
+As exportações de ABC e ruptura aceitam `produto` e `categoria`; a primeira
+aceita `classe` (`A`, `B` ou `C`) e a segunda `situacao` (`ok`, `warn` ou `bad`).
+Os filtros de texto ignoram acentos e diferenças entre maiúsculas e minúsculas.
 
 ## Permissões
 

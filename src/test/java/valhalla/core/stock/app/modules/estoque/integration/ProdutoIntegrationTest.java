@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import valhalla.core.stock.app.modules.estoque.entity.CategoriaEntity;
 import valhalla.core.stock.app.modules.estoque.entity.ProdutoEntity;
 import valhalla.core.stock.app.modules.estoque.repository.LoteEstoqueRepository;
+import valhalla.core.stock.app.modules.establishments.entity.EstablishmentEntity;
 
 import java.util.UUID;
 
@@ -42,6 +43,49 @@ class ProdutoIntegrationTest extends EstoqueIntegrationTestSupport {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"nome\":\"Outro\"}"))
                 .andExpect(status().isForbidden());
         mockMvc.perform(delete("/produtos/{id}", produto.getId()).cookie(semPermissao).with(csrf(semPermissao)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void catalogoVendaPermiteConsultaSemExporDadosDeEstoque() throws Exception {
+        CategoriaEntity categoria = categoria("Bebidas");
+        ProdutoEntity produto = produtoPadrao("Red Bull", categoria, false, "10");
+        Cookie caixa = autenticarComPermissoes("consulta-caixa@meraki.com", "CAIXA_VISUALIZAR");
+        Cookie semPermissao = autenticarComPermissoes("sem-acesso-caixa@meraki.com");
+        mockMvc.perform(get("/produtos").cookie(caixa)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/categorias").cookie(caixa)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/produtos/venda").cookie(semPermissao)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/produtos/venda").param("busca", produto.getSku()).cookie(caixa))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.itens[0].nome").value("Red Bull"))
+                .andExpect(jsonPath("$.itens[0].estoqueEsgotado").value(false))
+                .andExpect(jsonPath("$.itens[0].precoCusto").doesNotExist())
+                .andExpect(jsonPath("$.itens[0].quantidadeEstoque").doesNotExist());
+        mockMvc.perform(get("/categorias/venda").cookie(caixa))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.itens[0].nome").value("Bebidas"));
+        mockMvc.perform(get("/categorias/venda/{id}", categoria.getId()).cookie(caixa))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.nome").value("Bebidas"));
+    }
+
+    @Test
+    void catalogoVendaIsolaEstabelecimentosEExcluiInativos() throws Exception {
+        CategoriaEntity categoria = categoria("Bebidas");
+        ProdutoEntity ativo = produtoPadrao("Produto ativo", categoria, false, "0");
+        ProdutoEntity inativo = produtoPadrao("Produto inativo", categoria, false, "3");
+        inativo.setAtivo(false);
+        produtoRepository.saveAndFlush(inativo);
+        Cookie primeiro = autenticarComPermissoes("caixa-primeiro@meraki.com", "CAIXA_VISUALIZAR");
+        estabelecimento = establishmentRepository.saveAndFlush(EstablishmentEntity.builder()
+                .corporateName("Outra LTDA").tradeName("Outra").cnpj("98765432000198").active(true).build());
+        CategoriaEntity outraCategoria = categoria("Outra categoria");
+        produtoPadrao("Produto externo", outraCategoria, false, "5");
+
+        mockMvc.perform(get("/produtos/venda").cookie(primeiro))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalItens").value(1))
+                .andExpect(jsonPath("$.itens[0].id").value(ativo.getId().toString()))
+                .andExpect(jsonPath("$.itens[0].estoqueEsgotado").value(true));
+        mockMvc.perform(get("/categorias/venda").cookie(primeiro))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalItens").value(1));
+        mockMvc.perform(get("/categorias/venda/{id}", outraCategoria.getId()).cookie(primeiro))
                 .andExpect(status().isForbidden());
     }
 
