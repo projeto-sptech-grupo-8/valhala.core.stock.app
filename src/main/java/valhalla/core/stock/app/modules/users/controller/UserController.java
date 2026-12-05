@@ -21,6 +21,7 @@ import valhalla.core.stock.app.modules.users.dto.RespostaUsuarioDto;
 import valhalla.core.stock.app.modules.users.service.UserAccessHistoryService;
 import valhalla.core.stock.app.modules.users.service.UserService;
 import valhalla.core.stock.app.shared.exceptionhandler.ApiErrorResponse;
+import valhalla.core.stock.app.shared.pagination.RespostaPaginadaDto;
 
 import java.net.URI;
 import java.util.List;
@@ -225,6 +226,19 @@ public class UserController {
         return ResponseEntity.ok(
                 userAccessHistoryService.listarUltimosAcessos(userIdFrom(jwt), limite)
         );
+    }
+
+    @GetMapping("/me/acessos/paginados")
+    @Operation(
+            summary = "Paginar o histórico de acessos da própria conta",
+            description = "Retorna cinco registros por página, do mais recente ao mais antigo."
+    )
+    public ResponseEntity<RespostaPaginadaDto<RespostaHistoricoAcessoDto>> listarMeusAcessosPaginados(
+            @AuthenticationPrincipal Jwt jwt,
+            @Parameter(description = "Número da página, começando em zero.")
+            @RequestParam(name = "pagina", defaultValue = "0") int pagina
+    ) {
+        return ResponseEntity.ok(userAccessHistoryService.listarAcessosPaginados(userIdFrom(jwt), pagina));
     }
 
     @GetMapping("/{id}/acessos")

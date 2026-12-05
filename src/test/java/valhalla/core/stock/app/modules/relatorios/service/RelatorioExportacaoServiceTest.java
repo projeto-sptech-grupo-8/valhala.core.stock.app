@@ -32,7 +32,7 @@ class RelatorioExportacaoServiceTest {
                 2, null, null, null
         );
 
-        byte[] bytes = service.gerarPlanilhaCurvaAbc(List.of(classeA, semTexto));
+        byte[] bytes = service.gerarPlanilhaCurvaAbc(List.of(classeA, semTexto), null, null, null);
 
         try (Workbook workbook = new XSSFWorkbook(new ByteArrayInputStream(bytes))) {
             Sheet sheet = workbook.getSheet("Curva ABC");
@@ -58,6 +58,13 @@ class RelatorioExportacaoServiceTest {
             assertThat(linha2.getCell(1).getStringCellValue()).isEmpty();
             assertThat(linha2.getCell(7).getStringCellValue()).isEmpty();
         }
+
+        byte[] filtered = service.gerarPlanilhaCurvaAbc(List.of(classeA, semTexto), "HÉINE", "cervej", "A");
+        try (Workbook workbook = new XSSFWorkbook(new ByteArrayInputStream(filtered))) {
+            Sheet sheet = workbook.getSheet("Curva ABC");
+            assertThat(sheet.getPhysicalNumberOfRows()).isEqualTo(2);
+            assertThat(sheet.getRow(1).getCell(1).getStringCellValue()).isEqualTo("Heineken 600ml");
+        }
     }
 
     @Test
@@ -75,7 +82,7 @@ class RelatorioExportacaoServiceTest {
                 0, 0, BigDecimal.ZERO, BigDecimal.ZERO, null
         );
 
-        byte[] bytes = service.gerarPlanilhaRuptura(List.of(recorrente, pontual, semRegistro));
+        byte[] bytes = service.gerarPlanilhaRuptura(List.of(recorrente, pontual, semRegistro), null, null, null);
 
         try (Workbook workbook = new XSSFWorkbook(new ByteArrayInputStream(bytes))) {
             Sheet sheet = workbook.getSheet("Falta de Estoque");
@@ -92,6 +99,13 @@ class RelatorioExportacaoServiceTest {
             assertThat(sheet.getRow(1).getCell(6).getNumericCellValue()).isEqualTo(59.4);
             assertThat(sheet.getRow(2).getCell(7).getStringCellValue()).isEqualTo("Pontual");
             assertThat(sheet.getRow(3).getCell(7).getStringCellValue()).isEqualTo("Sem registro");
+        }
+
+        byte[] filtered = service.gerarPlanilhaRuptura(List.of(recorrente, pontual, semRegistro), "espumante", "VÍNHO", "warn");
+        try (Workbook workbook = new XSSFWorkbook(new ByteArrayInputStream(filtered))) {
+            Sheet sheet = workbook.getSheet("Falta de Estoque");
+            assertThat(sheet.getPhysicalNumberOfRows()).isEqualTo(2);
+            assertThat(sheet.getRow(1).getCell(0).getStringCellValue()).isEqualTo("Espumante Brut");
         }
     }
 }

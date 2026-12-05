@@ -140,6 +140,12 @@ class NotaFiscalCaixaIntegrationTest extends CaixaIntegrationTestSupport {
                 .andExpect(jsonPath("$.itens", hasSize(1)))
                 .andExpect(jsonPath("$.itens[0].id").value(pedidoId));
 
+        mockMvc.perform(get("/caixa/pedidos").cookie(operador.accessToken())
+                        .param("numero", "1").param("nfcePendente", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.itens", hasSize(1)))
+                .andExpect(jsonPath("$.itens[0].id").value(pedidoId));
+
         // 5. Documento inválido (ex.: 5 dígitos) deve retornar 400 Bad Request
         mockMvc.perform(post("/caixa/notas-fiscais/emitir")
                         .cookie(operador.accessToken())
@@ -219,6 +225,11 @@ class NotaFiscalCaixaIntegrationTest extends CaixaIntegrationTestSupport {
                 .andExpect(jsonPath("$.notaFiscal.status").value("AUTORIZADA"))
                 .andExpect(jsonPath("$.notaFiscal.numero").value("1"))
                 .andExpect(jsonPath("$.notaFiscal.chaveAcesso").value(chaveAcesso));
+
+        mockMvc.perform(get("/caixa/pedidos").cookie(operador.accessToken())
+                        .param("numero", "1").param("nfcePendente", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.itens", hasSize(0)));
 
         // 8. CA03: Tentar emitir uma segunda NFC-e para o mesmo pedido com nota AUTORIZADA retorna 409 Conflict
         mockMvc.perform(post("/caixa/notas-fiscais/emitir")

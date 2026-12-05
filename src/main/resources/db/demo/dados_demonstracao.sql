@@ -96,10 +96,19 @@ CROSS JOIN (VALUES
     ('Combos',     'Kits e combos promocionais', TRUE),
     ('Sem Álcool', 'Águas, energéticos, sucos e mixers', TRUE),
     ('Drinks',     'Drinks preparados na casa', TRUE),
-    ('Sazonais',   'Categoria inativa para demonstração de filtros', FALSE)
+    ('Sazonais',   NULL, FALSE)
 ) AS c(nome, descricao, ativo)
 WHERE e.cnpj = '00000000000191'
 ON CONFLICT DO NOTHING;
+
+-- Limpa a descrição antiga em bases de demonstração já inicializadas.
+UPDATE categoria AS c
+SET descricao = NULL
+FROM estabelecimento AS e
+WHERE c.estabelecimento_id = e.id
+  AND e.cnpj = '00000000000191'
+  AND c.nome = 'Sazonais'
+  AND c.descricao = 'Categoria inativa para demonstração de filtros';
 
 -- ─── Produtos padrão (fracionado, fardo, sem histórico e inativo) ───
 INSERT INTO produto (estabelecimento_id, categoria_id, sku, nome, tipo, unidade_medida,

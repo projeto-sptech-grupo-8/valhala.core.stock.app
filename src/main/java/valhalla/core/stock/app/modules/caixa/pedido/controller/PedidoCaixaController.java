@@ -112,6 +112,8 @@ public class PedidoCaixaController {
             @RequestParam(required = false) StatusPedidoCaixa status,
             @Parameter(description = "Filtrar por canal do pedido.", example = "MESA")
             @RequestParam(required = false) CanalPedidoCaixa canal,
+            @RequestParam(required = false) @Min(1) Long numero,
+            @RequestParam(defaultValue = "false") boolean nfcePendente,
             @Parameter(description = "Data inicial de criação no formato ISO (AAAA-MM-DD).")
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataInicio,
             @Parameter(description = "Data final de criação no formato ISO (AAAA-MM-DD), inclusiva.")
@@ -130,6 +132,8 @@ public class PedidoCaixaController {
                 sessaoCaixaId,
                 status,
                 canal,
+                numero,
+                nfcePendente,
                 dataInicio,
                 dataFim,
                 pagina,

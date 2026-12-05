@@ -12,6 +12,7 @@ import valhalla.core.stock.app.modules.users.entity.UserAccessHistoryEntity;
 import valhalla.core.stock.app.modules.users.entity.UserEntity;
 import valhalla.core.stock.app.modules.users.repository.UserAccessHistoryRepository;
 import valhalla.core.stock.app.modules.users.repository.UserRepository;
+import valhalla.core.stock.app.shared.pagination.RespostaPaginadaDto;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -24,6 +25,7 @@ public class UserAccessHistoryService {
 
     private static final int MIN_LIMIT = 1;
     private static final int MAX_LIMIT = 50;
+    private static final int TAMANHO_PAGINA = 5;
     private static final int MAX_TENTATIVAS_SEM_BLOQUEIO = 5;
     private static final Duration DURACAO_BLOQUEIO = Duration.ofMinutes(15);
 
@@ -79,6 +81,22 @@ public class UserAccessHistoryService {
                 .stream()
                 .map(this::toResponse)
                 .toList();
+    }
+
+    @Transactional
+    @PreAuthorize("@userAuthorizationService.canView(#idUsuario, authentication)")
+    public RespostaPaginadaDto<RespostaHistoricoAcessoDto> listarAcessosPaginados(UUID idUsuario, int pagina) {
+        if (pagina < 0) {
+            throw new IllegalArgumentException("A página deve ser maior ou igual a zero");
+        }
+        if (!userRepository.existsById(idUsuario)) {
+            throw new EntityNotFoundException("Usuário não encontrado");
+        }
+
+        return RespostaPaginadaDto.de(
+                userAccessHistoryRepository.findPageByUser_IdOrderByOccurredAtDescIdDesc(
+                        idUsuario, PageRequest.of(pagina, TAMANHO_PAGINA)),
+                this::toResponse);
     }
 
     private void registrarEvento(UserEntity user, TipoEventoAcessoUsuario tipoEvento) {

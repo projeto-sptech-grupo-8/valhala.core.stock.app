@@ -38,6 +38,29 @@ class ProdutoIntegrationTest extends EstoqueIntegrationTestSupport {
     }
 
     @Test
+    void catalogoDeVendaPermiteConsultaDoCaixaSemExporCustosOuLotes() throws Exception {
+        CategoriaEntity categoria = categoria("Bebidas");
+        produtoPadrao("Red Bull", categoria, false, "10");
+        Cookie caixa = autenticarComPermissoes("consulta-caixa@meraki.com", "CAIXA_VISUALIZAR");
+        Cookie semPermissao = autenticarComPermissoes("sem-acesso-caixa@meraki.com");
+
+        mockMvc.perform(get("/produtos").cookie(caixa)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/categorias").cookie(caixa)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/produtos/venda").cookie(semPermissao)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/produtos/venda").param("busca", "bull").cookie(caixa))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.itens[0].nome").value("Red Bull"))
+                .andExpect(jsonPath("$.itens[0].estoqueEsgotado").isBoolean())
+                .andExpect(jsonPath("$.itens[0].precoCusto").doesNotExist())
+                .andExpect(jsonPath("$.itens[0].lote").doesNotExist())
+                .andExpect(jsonPath("$.itens[0].quantidadeEstoque").doesNotExist());
+        mockMvc.perform(get("/categorias/venda").cookie(caixa))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.itens[0].nome").value("Bebidas"));
+        mockMvc.perform(get("/categorias/venda/{id}", categoria.getId()).cookie(caixa))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.nome").value("Bebidas"));
+    }
+
+    @Test
     void gerenteExecutaCrudDeProdutosComFiltroPaginacaoECsrf() throws Exception {
         CategoriaEntity categoria = categoria("Bebidas");
         Cookie gerente = autenticarGerente("gerente-produtos@meraki.com");

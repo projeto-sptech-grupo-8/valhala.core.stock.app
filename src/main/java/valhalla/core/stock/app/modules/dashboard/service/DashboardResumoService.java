@@ -31,6 +31,7 @@ import valhalla.core.stock.app.modules.dashboard.dto.VendasDashboardResponseDto;
 import valhalla.core.stock.app.modules.users.entity.UserEntity;
 import valhalla.core.stock.app.modules.relatorios.repository.IndicadoresVendaRepository;
 import valhalla.core.stock.app.shared.time.FusoHorarioOperacao;
+import valhalla.core.stock.app.shared.pagination.RespostaPaginadaDto;
 import valhalla.core.stock.app.modules.users.repository.UserRepository;
 
 import java.math.BigDecimal;
@@ -42,6 +43,7 @@ import java.time.ZoneId;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -145,7 +147,7 @@ public class DashboardResumoService {
                         idEstabelecimento,
                         PageRequest.of(0, LIMITE_ALERTAS)
                 ).stream()
-                .map(this::paraAlerta)
+                .map(estoque -> paraAlerta(estoque, false))
                 .toList();
 
         return new EstoqueDashboardResponseDto(
@@ -158,6 +160,18 @@ public class DashboardResumoService {
                 saudePercentual,
                 alertas
         );
+    }
+
+    @Transactional(readOnly = true)
+    @PreAuthorize("@permissionAuthorizationService.hasPermission('VISUALIZAR_ESTOQUE', authentication)")
+    public RespostaPaginadaDto<AlertaEstoqueDashboardResponseDto> listarReposicao(
+            String busca, Integer categoriaId, String situacao, String faixa, String ordem, int pagina, int tamanho
+    ) {
+        var resultado = estoqueRepository.listarReposicao(
+                obterIdEstabelecimentoAutenticado(), busca.strip().toLowerCase(Locale.forLanguageTag("pt-BR")),
+                categoriaId, situacao, faixa, ordem, PageRequest.of(pagina, tamanho)
+        );
+        return RespostaPaginadaDto.de(resultado, estoque -> paraAlerta(estoque, true));
     }
 
     private MovimentacoesDashboardResponseDto obterMovimentacoes(
@@ -211,13 +225,13 @@ public class DashboardResumoService {
                 .toList();
     }
 
-    private AlertaEstoqueDashboardResponseDto paraAlerta(EstoqueEntity estoque) {
+    private AlertaEstoqueDashboardResponseDto paraAlerta(EstoqueEntity estoque, boolean unidadeBase) {
         BigDecimal quantidadeAtual = estoque.getQuantidadeAtual();
         return new AlertaEstoqueDashboardResponseDto(
                 estoque.getProduto().getId(),
                 estoque.getProduto().getNome(),
                 estoque.getProduto().getCategoria().getNome(),
-                estoque.getProduto().getUnidadeMedida(),
+                unidadeBase && estoque.getProduto().isFracionado() ? "ml" : estoque.getProduto().getUnidadeMedida(),
                 quantidadeAtual,
                 estoque.getEstoqueMinimo(),
                 quantidadeAtual.signum() <= 0 ? StatusEstoqueDashboard.ZERADO : StatusEstoqueDashboard.CRITICO

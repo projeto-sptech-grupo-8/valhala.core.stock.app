@@ -99,6 +99,44 @@ class AccessControlIntegrationTest {
     }
 
     @Test
+    void cadastroEmPerfilDelegadoListaSomentePerfisAtribuiveis() throws Exception {
+        operadorProfile.getFunctionalities().add(funcionalidade("USUARIOS_CRIAR"));
+        profileRepository.saveAndFlush(operadorProfile);
+        profileRepository.saveAndFlush(ProfileEntity.builder()
+                .name("Perfil de estoque").establishment(establishment)
+                .functionalities(new java.util.HashSet<>(java.util.Set.of(funcionalidade("VISUALIZAR_ESTOQUE"))))
+                .build());
+        Cookie token = login("operador@meraki.com", "senha-operador");
+
+        mockMvc.perform(get("/autorizacoes/perfis").cookie(token)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/autorizacoes/perfis/atribuiveis").cookie(token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.nome == 'Operador')]").exists())
+                .andExpect(jsonPath("$[?(@.nome == 'Gerente')]").doesNotExist())
+                .andExpect(jsonPath("$[?(@.nome == 'Perfil de estoque')]").doesNotExist());
+
+        mockMvc.perform(post("/usuario").cookie(token).with(csrf(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"nome":"Usuário delegado","email":"delegado@meraki.com",
+                                "senha":"Senha@1234","nomePerfil":"Operador"}
+                                """))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void gerenciamentoDePerfisPermiteConsultarCatalogoDeFuncionalidades() throws Exception {
+        operadorProfile.getFunctionalities().add(funcionalidade("PERFIS_GERENCIAR"));
+        profileRepository.saveAndFlush(operadorProfile);
+        Cookie token = login("operador@meraki.com", "senha-operador");
+
+        mockMvc.perform(get("/autorizacoes/funcionalidades").cookie(token)).andExpect(status().isOk());
+        mockMvc.perform(get("/autorizacoes/perfis").cookie(token)).andExpect(status().isOk());
+        mockMvc.perform(get("/autorizacoes/perfis/atribuiveis").cookie(token)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/usuario").cookie(token)).andExpect(status().isForbidden());
+    }
+
+    @Test
     void deveCriarConsultarAtualizarEExcluirPerfil() throws Exception {
         Cookie token = login("gerente@meraki.com", "senha-gerente");
 
@@ -185,6 +223,12 @@ class AccessControlIntegrationTest {
                 .andExpect(jsonPath("$.permissoesEfetivas").isArray())
                 .andExpect(jsonPath("$.sobrescritas[0].codigoFuncionalidade").value("PRODUTOS_CRIAR"))
                 .andExpect(jsonPath("$.sobrescritas[0].efeito").value("GRANT"));
+    }
+
+    private FuncionalidadeEntity funcionalidade(String codigo) {
+        return funcionalidadeRepository.findByCodeIn(java.util.List.of(codigo)).stream().findFirst()
+                .orElseGet(() -> funcionalidadeRepository.save(FuncionalidadeEntity.builder()
+                        .code(codigo).name(codigo).description("Permissão de teste").build()));
     }
 
     private Cookie login(String email, String password) throws Exception {

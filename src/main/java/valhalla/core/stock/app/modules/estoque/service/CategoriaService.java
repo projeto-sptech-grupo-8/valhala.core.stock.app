@@ -117,6 +117,22 @@ public class CategoriaService {
         return CategoriaMapper.paraResposta(buscarCategoriaDoEstabelecimentoAtual(idCategoria));
     }
 
+    @Transactional(readOnly = true)
+    @PreAuthorize("@permissionAuthorizationService.hasPermission('CAIXA_VISUALIZAR', authentication)")
+    public RespostaPaginadaDto<CategoriaResponseDto> listarCategoriasParaVenda(String busca, int pagina, int tamanho) {
+        return listarCategorias(busca, true, pagina, tamanho, "nome", DirecaoOrdenacao.ASC);
+    }
+
+    @Transactional(readOnly = true)
+    @PreAuthorize("@permissionAuthorizationService.hasPermission('CAIXA_VISUALIZAR', authentication)")
+    public CategoriaResponseDto buscarCategoriaParaVenda(Integer idCategoria) {
+        CategoriaResponseDto categoria = buscarCategoria(idCategoria);
+        if (!Boolean.TRUE.equals(categoria.ativo())) {
+            throw new EntityNotFoundException("Categoria não encontrada");
+        }
+        return categoria;
+    }
+
     @Transactional
     @PreAuthorize("""
             @permissionAuthorizationService.hasPermission(

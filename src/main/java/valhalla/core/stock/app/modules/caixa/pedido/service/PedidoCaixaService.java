@@ -74,6 +74,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import valhalla.core.stock.app.modules.caixa.fiscal.entity.NotaFiscalEntity;
+import valhalla.core.stock.app.modules.caixa.fiscal.enums.StatusNotaFiscal;
 import valhalla.core.stock.app.modules.caixa.fiscal.mapper.NotaFiscalMapper;
 import valhalla.core.stock.app.modules.caixa.fiscal.service.NotaFiscalCaixaService;
 import valhalla.core.stock.app.modules.caixa.pedido.strategy.ProcessadorPagamento;
@@ -244,6 +245,8 @@ public class PedidoCaixaService {
             UUID sessaoCaixaId,
             StatusPedidoCaixa status,
             CanalPedidoCaixa canal,
+            Long numero,
+            boolean nfcePendente,
             LocalDate dataInicio,
             LocalDate dataFim,
             int pagina,
@@ -273,6 +276,24 @@ public class PedidoCaixaService {
             especificacao = especificacao.and(
                     (root, query, builder) -> builder.equal(root.get("canal"), canal)
             );
+        }
+        if (numero != null) {
+            especificacao = especificacao.and((root, query, builder) -> builder.equal(root.get("numero"), numero));
+        }
+        if (nfcePendente) {
+            especificacao = especificacao.and((root, query, builder) -> {
+                var autorizada = query.subquery(UUID.class);
+                var nota = autorizada.from(NotaFiscalEntity.class);
+                autorizada.select(nota.get("pedidoId")).where(
+                        builder.equal(nota.get("pedidoId"), root.get("id")),
+                        builder.equal(nota.get("status"), StatusNotaFiscal.AUTORIZADA)
+                );
+                return builder.and(
+                        builder.equal(root.get("status"), StatusPedidoCaixa.CONCLUIDO),
+                        builder.greaterThan(root.<BigDecimal>get("total"), BigDecimal.ZERO),
+                        builder.not(builder.exists(autorizada))
+                );
+            });
         }
         if (dataInicio != null) {
             especificacao = especificacao.and(

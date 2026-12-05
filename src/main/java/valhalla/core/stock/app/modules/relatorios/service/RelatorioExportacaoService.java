@@ -8,13 +8,18 @@ import valhalla.core.stock.app.shared.export.FormatoCelulaExcel;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.text.Normalizer;
 import java.util.List;
+import java.util.Locale;
+import java.util.regex.Pattern;
 
 /** Exportação dos relatórios gerenciais em planilha Excel (.xlsx). */
 @Service
 public class RelatorioExportacaoService {
 
     private static final BigDecimal LIMITE_FALTA_RECORRENTE = BigDecimal.TEN;
+    private static final Pattern MARCAS_DIACRITICAS = Pattern.compile("\\p{M}+");
+    private static final Locale PORTUGUES_BRASIL = Locale.forLanguageTag("pt-BR");
 
     private static final List<ColunaExcel<RelatorioLinhas.CurvaAbc>> COLUNAS_CURVA_ABC = List.of(
             new ColunaExcel<>("Posição", FormatoCelulaExcel.INTEIRO, RelatorioLinhas.CurvaAbc::posicao),
@@ -44,19 +49,46 @@ public class RelatorioExportacaoService {
         this.exportadorExcel = exportadorExcel;
     }
 
-    public byte[] gerarPlanilhaCurvaAbc(List<RelatorioLinhas.CurvaAbc> itens) {
-        return exportadorExcel.gerarPlanilha("Curva ABC", COLUNAS_CURVA_ABC, itens);
+    public byte[] gerarPlanilhaCurvaAbc(List<RelatorioLinhas.CurvaAbc> itens, String produto, String categoria, String classe) {
+        String buscaProduto = normalizar(produto);
+        String buscaCategoria = normalizar(categoria);
+        List<RelatorioLinhas.CurvaAbc> filtrados = itens.stream()
+                .filter(item -> normalizar(item.nome()).contains(buscaProduto)
+                        && normalizar(item.categoria()).contains(buscaCategoria)
+                        && (classe == null || classe.equals(item.classe())))
+                .toList();
+        return exportadorExcel.gerarPlanilha("Curva ABC", COLUNAS_CURVA_ABC, filtrados);
     }
 
-    public byte[] gerarPlanilhaRuptura(List<RelatorioLinhas.Ruptura> itens) {
-        return exportadorExcel.gerarPlanilha("Falta de Estoque", COLUNAS_RUPTURA, itens);
+    public byte[] gerarPlanilhaRuptura(List<RelatorioLinhas.Ruptura> itens, String produto, String categoria, String situacao) {
+        String buscaProduto = normalizar(produto);
+        String buscaCategoria = normalizar(categoria);
+        List<RelatorioLinhas.Ruptura> filtrados = itens.stream()
+                .filter(item -> normalizar(item.nome()).contains(buscaProduto)
+                        && normalizar(item.categoria()).contains(buscaCategoria)
+                        && (situacao == null || situacao.equals(situacaoRuptura(item))))
+                .toList();
+        return exportadorExcel.gerarPlanilha("Falta de Estoque", COLUNAS_RUPTURA, filtrados);
     }
 
     private static String rotuloSituacaoRuptura(RelatorioLinhas.Ruptura item) {
+        return switch (situacaoRuptura(item)) {
+            case "bad" -> "Recorrente";
+            case "warn" -> "Pontual";
+            default -> "Sem registro";
+        };
+    }
+
+    private static String situacaoRuptura(RelatorioLinhas.Ruptura item) {
         if (item.percentualDias() != null && item.percentualDias().compareTo(LIMITE_FALTA_RECORRENTE) > 0) {
-            return "Recorrente";
+            return "bad";
         }
-        return item.dias() > 0 ? "Pontual" : "Sem registro";
+        return item.dias() > 0 ? "warn" : "ok";
+    }
+
+    private static String normalizar(String texto) {
+        return MARCAS_DIACRITICAS.matcher(Normalizer.normalize(textoOuVazio(texto), Normalizer.Form.NFD))
+                .replaceAll("").toLowerCase(PORTUGUES_BRASIL).strip();
     }
 
     private static BigDecimal arredondar(BigDecimal valor) {

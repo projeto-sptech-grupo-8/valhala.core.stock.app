@@ -145,7 +145,7 @@ class PedidoCaixaServiceTest {
         when(contextoCaixa.estabelecimentoId()).thenReturn(estabelecimentoId);
 
         assertThatThrownBy(() -> service.listarPedidos(
-                null, null, null,
+                null, null, null, null, false,
                 LocalDate.of(2026, 11, 20), LocalDate.of(2026, 11, 10),
                 0, 20, "criadoEm", DirecaoOrdenacao.DESC
         )).isInstanceOf(IllegalArgumentException.class);
@@ -157,7 +157,7 @@ class PedidoCaixaServiceTest {
         when(pagamentoPedidoRepository.findByPedidoIdInOrderByCriadoEmAsc(List.of(pedido.getId()))).thenReturn(List.of());
 
         RespostaPaginadaDto<PedidoCaixaResumoResponseDto> resp = service.listarPedidos(
-                sessaoId, StatusPedidoCaixa.EM_ATENDIMENTO, CanalPedidoCaixa.BALCAO,
+                sessaoId, StatusPedidoCaixa.EM_ATENDIMENTO, CanalPedidoCaixa.BALCAO, null, false,
                 LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 20),
                 0, 20, "criadoEm", DirecaoOrdenacao.DESC
         );

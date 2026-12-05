@@ -12,10 +12,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
-import valhalla.core.stock.app.modules.accesscontrol.entity.FuncionalidadeEntity;
 import valhalla.core.stock.app.modules.accesscontrol.entity.ProfileEntity;
 import valhalla.core.stock.app.modules.accesscontrol.repository.ProfileRepository;
-import valhalla.core.stock.app.modules.auth.security.CustomUserDetailsService;
 import valhalla.core.stock.app.modules.auth.service.TokenStateService;
 import valhalla.core.stock.app.modules.users.dto.RequisicaoAtualizacaoUsuarioDto;
 import valhalla.core.stock.app.modules.users.dto.RequisicaoCriacaoUsuarioDto;
@@ -26,6 +24,7 @@ import valhalla.core.stock.app.modules.users.mapper.UserMapper;
 import valhalla.core.stock.app.modules.users.repository.UserRepository;
 import valhalla.core.stock.app.modules.users.security.UserAuthorizationService;
 import valhalla.core.stock.app.modules.accesscontrol.service.ServicoPermissoes;
+import valhalla.core.stock.app.modules.accesscontrol.security.PermissionResolver;
 import valhalla.core.stock.app.shared.error.EmailAlreadyExistsException;
 import valhalla.core.stock.app.shared.error.InvalidUserUpdateException;
 import valhalla.core.stock.app.shared.error.ProfileNotFoundException;
@@ -121,7 +120,7 @@ public class UserService {
         boolean isManager = UserAuthorizationService.isManagerRole(authentication);
         UUID actorId = authenticatedUserId(authentication);
         boolean isSelf = actorId != null && actorId.equals(idUsuario);
-        if (!isManager && !isSelf && isManagerProfile(user.getProfile())) {
+        if (!isManager && !isSelf && UserAuthorizationService.isManagerProfile(user.getProfile())) {
             throw new AccessDeniedException(
                     "Apenas gerente pode alterar a conta de um gerente"
             );
@@ -146,6 +145,11 @@ public class UserService {
         boolean emailAlterado = StringUtils.hasText(updateDto.email())
                 && !user.getEmail().equalsIgnoreCase(updateDto.email().trim().toLowerCase(Locale.ROOT));
         boolean senhaAlterada = StringUtils.hasText(updateDto.senha());
+        if (!isSelf && !isManager && (emailAlterado || senhaAlterada)
+                && PermissionResolver.effectiveCodes(user).stream()
+                        .anyMatch(codigo -> !userAuthorizationService.hasPermission(authentication, codigo))) {
+            throw new AccessDeniedException("A conta possui permissões superiores às suas para alterar e-mail ou senha");
+        }
         if (isSelf && (emailAlterado || senhaAlterada)) {
             if (!StringUtils.hasText(updateDto.senhaAtual())
                     || !passwordEncoder.matches(updateDto.senhaAtual(), user.getPasswordHash())) {
@@ -240,7 +244,7 @@ public class UserService {
         boolean isManager = UserAuthorizationService.isManagerRole(authentication);
         UUID actorId = authenticatedUserId(authentication);
         boolean isSelf = actorId != null && actorId.equals(idUsuario);
-        if (!isManager && !isSelf && isManagerProfile(user.getProfile())) {
+        if (!isManager && !isSelf && UserAuthorizationService.isManagerProfile(user.getProfile())) {
             throw new AccessDeniedException(
                     "Apenas gerente pode excluir a conta de um gerente"
             );
@@ -296,29 +300,11 @@ public class UserService {
     }
 
     private void garantirAtorPodeAtribuirPerfil(ProfileEntity profile, Authentication authentication) {
-        if (UserAuthorizationService.isManagerRole(authentication)) {
-            return;
-        }
-        if (isManagerProfile(profile)) {
+        if (UserAuthorizationService.canAssignProfile(profile, authentication)) return;
+        if (UserAuthorizationService.isManagerProfile(profile)) {
             throw new AccessDeniedException("Apenas gerente pode atribuir o perfil Gerente");
         }
-        if (profile.getFunctionalities() == null || profile.getFunctionalities().isEmpty()) {
-            return;
-        }
-        Set<String> atorPermissoes = authentication == null ? Set.of()
-                : authentication.getAuthorities().stream()
-                        .map(authority -> authority.getAuthority())
-                        .collect(java.util.stream.Collectors.toSet());
-        Set<String> perfilPermissoes = profile.getFunctionalities().stream()
-                .map(FuncionalidadeEntity::getCode)
-                .collect(java.util.stream.Collectors.toSet());
-        if (!atorPermissoes.containsAll(perfilPermissoes)) {
-            throw new AccessDeniedException("Não é permitido atribuir um perfil com permissões superiores às suas");
-        }
-    }
-
-    private boolean isManagerProfile(ProfileEntity profile) {
-        return profile != null && "GERENTE".equals(CustomUserDetailsService.normalizeRole(profile.getName()));
+        throw new AccessDeniedException("Não é permitido atribuir um perfil com permissões superiores às suas");
     }
 
     private UUID authenticatedUserId(Authentication authentication) {

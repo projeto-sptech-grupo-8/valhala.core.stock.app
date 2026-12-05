@@ -54,6 +54,15 @@ public class ServicoPermissoes {
     }
 
     @Transactional
+    public java.util.List<RespostaPerfilDto> listarPerfisAtribuiveis(Authentication autenticacao) {
+        UUID idEstabelecimento = idEstabelecimentoAtual(autenticacao);
+        return profileRepository.findAllByEstablishment_IdOrderByNameAsc(idEstabelecimento).stream()
+                .filter(perfil -> UserAuthorizationService.canAssignProfile(perfil, autenticacao))
+                .map(this::paraRespostaPerfil)
+                .toList();
+    }
+
+    @Transactional
     public RespostaPerfilDto criarPerfil(RequisicaoPerfilDto requisicao, Authentication autenticacao) {
         UUID idEstabelecimento = idEstabelecimentoAtual(autenticacao);
         String nome = requisicao.nome().trim();
@@ -167,6 +176,17 @@ public class ServicoPermissoes {
                 .filter(item -> item.efeito() == PermissionEffect.GRANT)
                 .map(SobrescritaPermissaoUsuarioDto::codigoFuncionalidade)
                 .collect(Collectors.toSet());
+        Set<String> perfil = usuario.getProfile().getFunctionalities().stream()
+                .map(FuncionalidadeEntity::getCode).collect(Collectors.toSet());
+        Set<String> revogacoesMantidas = sobrescritas.stream()
+                .filter(item -> item.efeito() == PermissionEffect.REVOKE)
+                .map(SobrescritaPermissaoUsuarioDto::codigoFuncionalidade)
+                .collect(Collectors.toSet());
+        usuario.getFunctionalityOverrides().stream()
+                .filter(item -> item.getEffect() == PermissionEffect.REVOKE)
+                .map(item -> item.getFunctionality().getCode())
+                .filter(codigo -> perfil.contains(codigo) && !revogacoesMantidas.contains(codigo))
+                .forEach(codigosConcedidos::add);
         garantirAtorPossuiPermissoes(codigosConcedidos, autenticacao);
         Set<FuncionalidadeEntity> funcionalidades = carregarFuncionalidadesPorCodigo(sobrescritas.stream()
                 .map(SobrescritaPermissaoUsuarioDto::codigoFuncionalidade).collect(java.util.stream.Collectors.toSet()));

@@ -89,6 +89,18 @@ public class ProdutoController {
         ));
     }
 
+    @GetMapping("/venda")
+    @Operation(summary = "Listar produtos ativos para o catálogo do caixa")
+    public RespostaPaginadaDto<ProdutoService.ProdutoVenda> listarProdutosParaVenda(
+            @RequestParam(required = false) String busca,
+            @RequestParam(required = false) Integer categoriaId,
+            @RequestParam(required = false) ProdutoTipo tipo,
+            @RequestParam(defaultValue = "0") @Min(0) int pagina,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int tamanho
+    ) {
+        return produtoService.listarProdutosParaVenda(busca, categoriaId, tipo, pagina, tamanho);
+    }
+
     @GetMapping("/exportar")
     @Operation(summary = "Exportar produtos em planilha Excel (.xlsx) aplicando os filtros informados")
     @ApiResponses({

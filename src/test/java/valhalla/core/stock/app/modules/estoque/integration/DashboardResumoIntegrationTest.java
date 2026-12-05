@@ -86,6 +86,28 @@ class DashboardResumoIntegrationTest extends EstoqueIntegrationTestSupport {
                 .andExpect(jsonPath("$.estoque.alertas.length()").value(0));
     }
 
+    @Test
+    void paginaReposicaoComFiltros() throws Exception {
+        CategoriaEntity categoria = categoria("Bebidas");
+        ProdutoEntity zerado = produtoPadrao("Gin", categoria, false, "0");
+        ProdutoEntity critico = produtoPadrao("Espumante", categoria, false, "3");
+        definirEstoqueMinimo(zerado, "5");
+        definirEstoqueMinimo(critico, "10");
+        Cookie operador = autenticarComPermissoes("reposicao@meraki.com", "VISUALIZAR_ESTOQUE");
+
+        mockMvc.perform(get("/dashboard/reposicao").cookie(operador).param("tamanho", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalItens").value(2))
+                .andExpect(jsonPath("$.itens.length()").value(1))
+                .andExpect(jsonPath("$.itens[0].nome").value("Gin"));
+
+        mockMvc.perform(get("/dashboard/reposicao").cookie(operador)
+                        .param("busca", "ESPUM").param("faixa", "50").param("situacao", "CRITICO"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalItens").value(1))
+                .andExpect(jsonPath("$.itens[0].nome").value("Espumante"));
+    }
+
     private void definirEstoqueMinimo(ProdutoEntity produto, String minimo) {
         EstoqueEntity estoque = estoqueRepository.findByProdutoId(produto.getId()).orElseThrow();
         estoque.setEstoqueMinimo(new BigDecimal(minimo));

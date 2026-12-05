@@ -68,7 +68,7 @@ class UserServiceTest {
         establishmentId = UUID.randomUUID();
         Jwt jwt = Jwt.withTokenValue("test").header("alg", "none")
                 .claim("establishmentId", establishmentId.toString()).build();
-        SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(jwt));
+        SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(jwt, List.of()));
     }
 
     @AfterEach
